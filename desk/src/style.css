@@ -121,6 +121,10 @@ html, body {
 
 .loading-veil[hidden] { display: none; }
 
+/* The phone site (src/line/) is warm paper, and so is its veil from the first
+   paint: boot.js sets data-site before either site has loaded. */
+html[data-site="line"] .loading-veil { background: #f3efe6; }
+
 .loading-veil.fading {
     opacity: 0;
     /* The canvas is live underneath from the first frame of the dissolve. */

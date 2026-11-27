@@ -5,7 +5,11 @@ of a page of sections, the things on the desk are the content. The screen says
 hello and has a map of the desk (plus a few small apps). A photo box holds my
 working life, a workbench my hardware projects, a stack of papers my research,
 the badge on the lamp my day job. A receipt printer prints my contact details.
-Plain JavaScript and Vite; the only runtime dependency is three.
+On a phone it's a different site, **One Line**: my stories in my own handwriting,
+with a single ink line drawing itself behind them as you scroll, which turns out
+at the end to be a portrait of me.
+Plain JavaScript and Vite; the only runtime dependency is three (and the phone
+site doesn't load it).
 
 ## Running it
 
@@ -27,7 +31,9 @@ npm test           # vitest
 desk/
 ├── index.html          the page: header ("← back", "Before you go →"), canvas, hint line, loading veil
 ├── src/
-│   ├── main.js         boot and router: builds the room, mounts the modules, maps #hash routes to them
+│   ├── boot.js         the entry: picks the site (site.js) and loads only that one
+│   ├── site.js         who gets which: phones get the line, everything else the desk
+│   ├── main.js         the desk's boot and router: builds the room, mounts the modules, maps #hash routes to them
 │   ├── style.css       the page's styles
 │   ├── core/           what every module shares: ctx (context.js), camera, motion, canvas text
 │   │                   and handwriting (draw.js), fonts, palette, paper, URL flags, the layout hook
@@ -45,14 +51,16 @@ desk/
 │   ├── cursor/         the pointer and the desk mouse that echoes it
 │   ├── content/        the room's base layout (deskObjects.js), the data it is built from, and the
 │   │                   work history the box and badge read (works/, lanyard.js)
-│   └── media/          photos and front pages used on prints and papers
+│   ├── media/          photos and front pages used on prints and papers
+│   └── line/           the phone site, One Line (below)
 ├── assets/             Vite's public dir: models, textures, poster art, the Shae Hand font
-└── scripts/            the model and image pipelines (below)
+└── scripts/            the model, image and portrait pipelines (below)
 ```
 
 - **Words** live in each module's `copy.js` (the monitor's home page is
   `desk/src/modules/monitor/copy.js`; the receipt's contact details are
-  `desk/src/modules/printer/receipt.js`).
+  `desk/src/modules/printer/copy.js`). The phone site reads the same files, so
+  an edit shows up on both.
 - **A module** is one object with `mount`, `go`, `leave` and friends; the
   contract, lifecycle and routing rules are documented in
   `desk/src/core/contract.js`.
@@ -61,6 +69,30 @@ desk/
   applies their overrides.
 - **Handwriting** is Shae Hand, a font traced from photos of my own writing
   (`desk/assets/fonts/`), declared in `desk/src/style.css`.
+
+## On phones: One Line
+
+Phones (a finger as the main pointer, and a screen whose shorter side is at most
+600 px) get `desk/src/line/` instead of the room; tablets and computers get the
+desk.
+
+```
+desk/src/line/
+├── main.js             builds the page, measures it, draws each frame on scroll, the address bar, the final screen's thread
+├── stories.js          the stories, built from the desk's copy.js files (so the words are never copied)
+├── copy.js             each card's paragraph (mine, or drafts from my notes and the desk's copy, sources noted) and the phone's own words
+├── choreography.js     scroll position → how much line is drawn, the camera, the pull-back, each story's stretch
+├── render.js           draws a frame of the line, and my name with it so they scroll as one (Canvas 2D)
+├── cards.js            a story → its card (galleries swipe sideways); phone.js: the phone, sketched
+├── sketches.js         the EEG trace, in the line's ink; dom.js: small DOM helpers
+├── routes.js           the desk's URLs, understood here: #box/amazon opens the same story on either site
+├── path.js             the line's file format, arc-length maths, and its lead-in from my name
+└── portrait.json       the line itself (generated — see Assets)
+```
+
+Everything on screen is a function of the scroll position, so scrolling back
+rewinds the line. `window.__line` has `ready`, `frame()`, `layout()`,
+`stories()`, `scrollFor(id)`, `select(i)` and `go(id)` for debugging.
 
 ## URL switches
 
@@ -73,7 +105,8 @@ desk/
 | `?time=morning\|day\|evening\|night` | the room's lighting preset |
 | `?lamp=on\|off` | force the desk lamp |
 | `?steam=0` | leave the mug's steam out |
-| `?tier=phone\|desktop` | force the device tier. `phone` is what touch-first devices get anyway: a lighter renderer and smaller textures, to fit in a phone's memory |
+| `?site=line\|desk` | force the site: `line` is the phone site (how to see it on a Mac), `desk` the room |
+| `?tier=phone\|desktop` | force the desk's device tier. `phone` is what touch-first devices get anyway: a lighter renderer and smaller textures, to fit in a phone's memory |
 | `?perf` | a small performance readout |
 
 `window.__desk` is there for debugging and tests: `go('#box/amazon')`,

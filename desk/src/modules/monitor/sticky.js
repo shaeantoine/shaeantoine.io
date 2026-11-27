@@ -1,6 +1,6 @@
 import { STICKY, STICKY_MM } from './layout.js';
 import { drawArrowRow } from './notepaper.js';
-import { THREADS } from './copy.js';
+import { THREADS, NOW_HEAD, NOW_LINE } from './copy.js';
 
 /**
  * The "now" sticky: a 76 mm note stuck across the screen's top-right corner,
@@ -20,8 +20,8 @@ import { THREADS } from './copy.js';
  * #bench/phone when you've leaned in to read it.
  */
 
-export const NOW_HEAD = 'now:';
-export const NOW_LINE = 'could AI help me rely on my phone less?';
+/** The note's two lines live in copy.js (so the phone site can read them); re-exported for the monitor. */
+export { NOW_HEAD, NOW_LINE };
 /** The note's copy, verbatim ("now:" is set on its own line, as it would be written). */
 export const NOW_TEXT = `${NOW_HEAD} ${NOW_LINE}`;
 

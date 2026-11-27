@@ -26,7 +26,8 @@ import { SCREEN_W, SCREEN_H, TITLE_BAR_H } from './layout.js';
  * in front (windows.js). So the 3.8 MP screen canvas is uploaded once.
  */
 
-export const CAPTION = 'A game where you catch a dot. No second feature, no roadmap.';
+/** Catch The Dot's one line lives in copy.js (DOT_CAPTION), so the phone site can read it without three.js. */
+export { DOT_CAPTION as CAPTION } from './copy.js';
 export const TITLE = 'Catch The Dot';
 
 /** Authored → on screen (sRGB, day). */

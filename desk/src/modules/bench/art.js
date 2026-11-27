@@ -14,7 +14,7 @@
 
 import { BOARD, AD8232, JACK, TEENSY, LED, TAG } from './layout.js';
 import { palette } from '../../core/palette.js';
-import { THREADS } from './copy.js';
+import { THREADS, TAG_LINE, TAG_LINE_SPOKEN, TAG_BACK } from './copy.js';
 import { drawThread, NOTE_IDS } from './screens.js';
 
 export const MANILA = palette.manila;
@@ -397,9 +397,8 @@ export function drawPad(g, size, { printedLiner = false, seed = 'pad', rng }) {
 // The tag (75 × 37.5 mm): front and back
 // ---------------------------------------------------------------------------
 
-export const TAG_LINE = 'Predicting eye movement from brain signals.\nThe catch: the classifier has to run on the board.';
-export const TAG_LINE_SPOKEN = 'Predicting eye movement from brain signals. The catch: the classifier has to run on the board.';
-export const TAG_BACK = 'At university I worked with physicists on an EEG project predicting eye movement. I thought I could rebuild it alone, so I made it harder: the classifier had to run on the device itself.';
+// The tag's words live in copy.js (so the phone site can read them without three.js); re-exported here.
+export { TAG_LINE, TAG_LINE_SPOKEN, TAG_BACK };
 
 function tagGround(g, w, h, { holeOnRight, seed, draw }) {
     g.fillStyle = MANILA;

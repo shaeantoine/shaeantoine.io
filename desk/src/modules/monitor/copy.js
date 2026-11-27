@@ -4,7 +4,7 @@
  * Anything illustrative says so on screen.
  */
 
-import { COPY as RECEIPT } from '../printer/receipt.js';
+import { COPY as RECEIPT } from '../printer/copy.js';
 
 export const APPS = Object.freeze({
     // v9: the home app is "Hello" (welcome.js: hello, what this is, the map). Its id and route stay 'readme' (#monitor/readme).
@@ -59,6 +59,16 @@ export const THREADS = Object.freeze({
 });
 
 export const TRASH_NOTE = 'Tried it on my laptop, no cloud. Impossible, even on the beefiest desktop Mac.';
+
+/**
+ * The "now" sticky's two lines, verbatim (sticky.js sets "now:" on its own
+ * line and re-exports these), and Catch The Dot's one line (screen.js
+ * re-exports it as CAPTION). Kept here, with no imports beyond the receipt's
+ * words, so the phone site (src/line/) can read them without three.js.
+ */
+export const NOW_HEAD = 'now:';
+export const NOW_LINE = 'could AI help me rely on my phone less?';
+export const DOT_CAPTION = 'A game where you catch a dot. No second feature, no roadmap.';
 
 /**
  * "Hello" (v9, welcome.js + map.js): the home app, on the screen from the

@@ -3,6 +3,7 @@ import { mm } from '../../core/framing.js';
 import { rng as seeded } from '../../core/rng.js';
 import { FACES } from '../../core/fonts.js';
 import { context2d } from '../../core/draw.js';
+import { COPY } from './copy.js';
 
 /**
  * The visitor receipt: what it says, how it is laid out, how it is painted.
@@ -41,23 +42,8 @@ const STRIP_BOTTOM_FEED = 26;
 const PNG_FEED = 9;
 const PNG_PX_PER_MM = 9;
 
-/** The receipt's words. Verbatim from the brief; "—" there separates label and value. */
-export const COPY = Object.freeze({
-    store: "SHAE McKENNA'S DESK",
-    title: 'VISITOR RECEIPT',
-    time: 'time at the desk',
-    picked: 'things picked up',
-    visits: 'visits',
-    // [label, value as printed, link]. The printed value is the short form a
-    // receipt would carry; the link is what the "#printer" view offers as a
-    // real, clickable link beside "Save receipt" (index.js contactLinks).
-    contacts: Object.freeze([
-        Object.freeze(['email', 'shaeantoine@gmail.com', 'mailto:shaeantoine@gmail.com']),
-        Object.freeze(['linkedin', 'linkedin.com/in/shaemckenna', 'https://www.linkedin.com/in/shaemckenna/']),
-        Object.freeze(['github', 'github.com/shaeantoine', 'https://github.com/shaeantoine'])
-    ]),
-    thanks: 'thank you for visiting'
-});
+/** The receipt's words: ./copy.js (their own file so the phone site can read them without three.js). */
+export { COPY };
 
 /**
  * SCREENSHOT FIXTURE, used only under ?still=1 / ?film=1 when nothing has been

@@ -20,6 +20,15 @@ export const THREADS = Object.freeze({
 /** The note on the scope (a sticky, in Shae's hand): the visible "this is illustrative". */
 export const SCOPE_NOTE = 'your cursor is standing in for your eyes';
 
+/**
+ * The manila tag on the board, front and back (art.js paints them and
+ * re-exports these). TAG_LINE breaks where the tag does; TAG_LINE_SPOKEN is
+ * the same words in one line, for screen readers.
+ */
+export const TAG_LINE = 'Predicting eye movement from brain signals.\nThe catch: the classifier has to run on the board.';
+export const TAG_LINE_SPOKEN = 'Predicting eye movement from brain signals. The catch: the classifier has to run on the board.';
+export const TAG_BACK = 'At university I worked with physicists on an EEG project predicting eye movement. I thought I could rebuild it alone, so I made it harder: the classifier had to run on the device itself.';
+
 /** The phone: the home screen's line (set in Inter, on the screen) and the note beside it (in hand). */
 export const PHONE_SCREEN_LINE = 'LineageOS, extended to collect my own data at the kernel.';
 export const PHONE_NOTE_TEXT = 'The dumb-phone movement, plus AI: a way to rely on my phone less. I still believe in that.';
