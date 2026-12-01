@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import portrait from './portrait.json';
-import { decodePath, encodePath, withLeadIn } from './path.js';
+import { decodePath, encodePath, withLeadIn, pointAt } from './path.js';
 import { createChoreography, toScreen, SHOT } from './choreography.js';
 
 const VIEWPORT = { width: 390, height: 844 };
@@ -40,6 +40,17 @@ describe('choreography (a straight line down the frame)', () => {
             expect(p.x, `y ${y}: on the a, across`).toBeCloseTo(OPENING.x, 6);
             expect(p.y, `y ${y}: and scrolling up with the page`).toBeCloseTo(OPENING.y - y, 6);
         }
+    });
+
+    it('says how much line the opening shows: as far as the pen has got when the name has gone', () => {
+        expect(chor.opening.sHold).toBeCloseTo(chor.frame(holdEnd).s, 9);
+    });
+
+    it('starts the pen below the screen with the toolbars hidden, too', () => {
+        const large = H + 90;
+        const tall = createChoreography({ path, layout, viewport: { ...VIEWPORT, large } });
+        const f = tall.frame(0);
+        expect(screenOf(f, f.pen.x, f.pen.y).y, 'below the large viewport').toBeGreaterThan(large);
     });
 
     it('holds for at least SHOT.opening.hold screens, even when the name is gone sooner', () => {
@@ -154,6 +165,20 @@ describe('choreography (the real portrait, 12 stories)', () => {
         expect(reading[Math.floor(reading.length / 2)], 'median screen speed per px scrolled').toBeLessThan(1);
         expect(reading[Math.floor(reading.length * 0.95)], '95th percentile').toBeLessThan(1.5);
         for (let y = 0; y + 4 <= easeEnd; y += 8) expect(speedAt(y), `opening, y ${y}`).toBeLessThan(2);
+    });
+
+    it('draws nothing you could see by drawing the opening ahead of the pen (main.js draws it once)', () => {
+        const large = H + 90;
+        const opening = createChoreography({ path, layout, viewport: { ...VIEWPORT, large } });
+        const { holdEnd, sHold } = opening.opening;
+        const p = {};
+        for (let y = -40; y <= holdEnd; y += 4) {
+            const f = opening.frame(y);
+            for (let s = f.s; s <= sHold; s += 0.002) {
+                const at = screenOf(f, ...(({ x, y: py }) => [x, py])(pointAt(path, s, p)));
+                expect(at.y, `scroll ${y}: line ahead of the pen (s ${s.toFixed(3)}) stays below the screen`).toBeGreaterThan(large);
+            }
+        }
     });
 
     it('ends on the whole portrait', () => {

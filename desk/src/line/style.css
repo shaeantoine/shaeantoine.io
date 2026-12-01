@@ -121,10 +121,35 @@ body.line-site::before {
     vertical-align: baseline;
 }
 
-/* Once the line's canvas draws the name (main.js), in the same frame as the line so scrolling can't
-   pull them apart, this copy goes clear. It stays for screen readers, and to measure. */
-html.line-name-drawn .line-name {
-    color: transparent;
+/* The opening: the line from the name to below the screen, drawn once as part of the page, so the
+   browser scrolls it with the name (main.js paintOpening, which also sets its height). The cards
+   come after it, so they pass over it. */
+.line-opening {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+}
+
+.line-opening[hidden] { display: none; }
+
+/* The journey: the line on tiles, in world space, moved by Safari itself (world.js: main.js writes the
+   camera's keyframes into the line-camera stylesheet). Hidden until main.js hands over to it. */
+.line-world {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.line-world canvas {
+    position: absolute;
+    display: block;
 }
 
 /* --- Cards: what you can see, a paragraph, and a quiet line ---------------- */

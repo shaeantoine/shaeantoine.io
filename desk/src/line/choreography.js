@@ -14,7 +14,10 @@
  * two scroll away together, until the whole name has gone off the top
  * (layout.opening.until). The pen is below the screen, drawing one px of line
  * per px scrolled — so the line just seems to go on. Only then (SHOT.opening)
- * does the camera ease over to following the pen.
+ * does the camera ease over to following the pen. While it's pinned, the
+ * drawing is fixed to the page (it moves exactly as the page scrolls), so
+ * main.js draws it once, up to opening.sHold, as part of the page, and lets
+ * the browser scroll it: nothing on the first screen is redrawn per frame.
  *
  * CALM ON PURPOSE. The pen draws in proportion to the scroll everywhere (about
  * 1–1.5 px of line per px scrolled, see SHOT.journey), the camera follows a
@@ -77,10 +80,13 @@ const trackFor = (() => {
  *        document positions in CSS px; cards[0] is the opening screen; inset.top keeps the portrait
  *        clear of anything fixed at the top; opening is where the line starts (the end of the name's "a"),
  *        and opening.until the scroll position by which the whole name has gone off the top
- * @param {{ width: number, height: number }} input.viewport
+ * @param {{ width: number, height: number, large?: number }} input.viewport
+ *        height: the small viewport (iOS's toolbars showing), which the layout is measured against;
+ *        large: the screen with the toolbars hidden (the canvas's 100lvh), which the pen must stay below
  */
 export function createChoreography({ path, layout, viewport }) {
     const { width: w, height: h } = viewport;
+    const bottom = Math.max(h, viewport.large ?? h);
     const n = layout.cards.length;
     if (n < 1) throw new TypeError('createChoreography needs at least one card.');
     const L = path.length;
@@ -107,12 +113,13 @@ export function createChoreography({ path, layout, viewport }) {
     const revealStart = Math.max(layout.reveal.start, reading[n - 1] + 1, last.top + last.height - 0.3 * h, easeEnd + 1);
     const revealEnd = Math.max(revealStart + 1, layout.reveal.end);
 
-    // How much line is drawn at the top: enough that, pinned to the name, it runs past the bottom edge.
+    // How much line is drawn at the top: enough that, pinned to the name, it runs past the bottom edge
+    // of the screen even with iOS's toolbars hidden.
     const sStart = (() => {
         const p = {};
         for (let s = 0; s < L; s += 0.004) {
             pointAt(path, s, p);
-            if (opening.y + (p.y - origin.y) * zoomRead >= h + SHOT.below) return s;
+            if (opening.y + (p.y - origin.y) * zoomRead >= bottom + SHOT.below) return s;
         }
         return Math.min(L, 0.5);
     })();
@@ -201,10 +208,11 @@ export function createChoreography({ path, layout, viewport }) {
         stops,
         stretches,
         length: L,
+        zoom: zoomRead,
         journeyEnd: sJourney,
         revealStart,
         revealEnd,
-        opening: Object.freeze({ holdEnd, easeEnd })
+        opening: Object.freeze({ holdEnd, easeEnd, sHold })
     };
 }
 

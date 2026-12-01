@@ -7,17 +7,23 @@
  * starts at the tip of the name's last letter (measured here). How much of it
  * is drawn, from where and at what zoom is choreography.js's job, as a pure
  * function of scrollY.
- * The canvas draws the name too, from the page's own (which stays, clear, for
- * screen readers and to measure): the browser scrolls the page a frame or two
- * ahead of anything drawn from scrollY, so a name left to the page would pull
- * away from its line mid-scroll, while the two drawn in one frame can't.
+ * On a phone, anything a page redraws or moves itself every frame stutters
+ * while Safari's toolbar slides in or out (the page gets far fewer frames
+ * then); what the browser moves for it doesn't. So the line is drawn in three
+ * ways, each handing over to the next:
+ *   - the opening (the name still on screen): the line moves exactly with the
+ *     page, so it's drawn once, into a canvas that's part of the page;
+ *   - the journey: Safari moves it (world.js: the camera is a scroll-driven CSS
+ *     animation, the line sits on tiles, and only the tile at the pen redraws);
+ *   - the pull-back, and the journey too where Safari can't run the camera: the
+ *     fixed canvas, redrawn every frame (render.js).
  * This file builds the page, measures it, and on every scroll draws that
  * frame. It also keeps the address bar on the story being read (the desk's
  * own routes, so links work across both sites), and builds the final screen:
  * the portrait, the stories along a thread under it (tap one to light up its
  * stretch of the line, then "go back" to it), and the contact links.
  *
- *   window.__line   { ready, frame(), layout(), stories(), scrollFor(id), select(i), go(id) } for debugging.
+ *   window.__line   { ready, frame(), layout(), phase(), stories(), scrollFor(id), select(i), go(id) } for debugging.
  */
 
 import './style.css';
@@ -27,6 +33,7 @@ import { rng } from '../core/rng.js';
 import { decodePath, withLeadIn } from './path.js';
 import { createChoreography } from './choreography.js';
 import { createLineRenderer } from './render.js';
+import { cameraTrack, cameraCss, canRunCamera, createLineWorld } from './world.js';
 import { STORIES, ENDING, storyIndex } from './stories.js';
 import { renderStory } from './cards.js';
 import { createSketch } from './sketches.js';
@@ -58,6 +65,13 @@ const veilBar = document.getElementById('loading-veil-bar');
 // ---------------------------------------------------------------------------
 
 const canvas = el('canvas', { class: 'line-canvas', 'aria-hidden': 'true' });
+/** The opening (from the name to below the screen), drawn once as part of the page: see paintOpening. */
+const openingCanvas = el('canvas', { class: 'line-opening', 'aria-hidden': 'true' });
+/** How far past the bottom of the screen the opening reaches, so its end is never in sight (CSS px). */
+const OPENING_MARGIN = 60;
+/** The journey: tiles of line that Safari moves (world.js), and the stylesheet holding the camera's keyframes. */
+const world = el('div', { class: 'line-world', 'aria-hidden': 'true' });
+const cameraStyle = el('style', { id: 'line-camera' });
 
 const rendered = STORIES.map((story) => renderStory(story));
 const cardElements = rendered.map((r) => r.element);
@@ -95,11 +109,13 @@ const ending = el('section', { class: 'line-end', id: 'story-reveal', 'aria-labe
     ])));
 
 const main = el('main', { class: 'line-main', id: 'line-main' },
+    openingCanvas,
     ...cardElements,
     el('div', { class: 'line-reveal', 'aria-hidden': 'true' }),
     ending);
 
-document.body.prepend(canvas, main);
+document.body.prepend(canvas, world, main);
+document.head.append(cameraStyle);
 
 // ---------------------------------------------------------------------------
 // The line
@@ -107,19 +123,29 @@ document.body.prepend(canvas, main);
 
 let path = null;
 let renderer = null;
+let openingRenderer = null;
+let lineWorld = null;
 try {
     path = withLeadIn(decodePath(portrait));
     renderer = createLineRenderer(canvas, path);
+    openingRenderer = createLineRenderer(openingCanvas, path);
+    if (canRunCamera()) lineWorld = createLineWorld(world, path);
 } catch (error) {
     // The stories are the page; without the line they still read.
     console.error('[line] The line could not be set up; showing the stories without it.', error);
     canvas.remove();
+    openingCanvas.remove();
+    world.remove();
 }
 
 let chor = null;
 let measured = null;
 let sketches = [];
 let canvasSize = { w: 0, h: 0 };
+/** Whether the opening canvas holds the opening (it doesn't before layout, or without a 2D context). */
+let openingReady = false;
+/** Whether the journey's tiles and camera are set up for Safari to move (they aren't without scroll-driven animations). */
+let worldReady = false;
 
 function measure() {
     const width = root.clientWidth;
@@ -134,48 +160,68 @@ function measure() {
     // The bottom of the page measured against the LARGE viewport (the canvas is 100lvh): always
     // reachable, and unmoved as iOS's toolbars come and go (window.innerHeight isn't).
     const large = canvas.isConnected && canvas.clientHeight > 0 ? canvas.clientHeight : window.innerHeight;
-    const name = measureName(scrollY);
     return {
-        viewport: { width, height },
+        viewport: { width, height, large },
         layout: {
             cards,
             reveal: { start: last.top + last.height - 0.3 * height, end: Math.max(0, root.scrollHeight - large) },
             endBlock: { height: ending.getBoundingClientRect().height },
             inset: { top: 0 },
-            opening: name?.opening
-        },
-        name: name?.label ?? null
+            opening: measureOpening(scrollY)
+        }
     };
 }
 
 /**
- * The name, measured in page px (undefined before layout):
- *   opening  where the line starts, a little way back inside the tail of the "a" (TAIL), and
- *            `until`, the scroll position by which the whole name has gone off the top: the bottom
- *            of its box (its ink reaches only 0.01 em below the baseline; the box, 0.29 em)
- *   label    the name as the canvas draws it: right-aligned to the end of the "a", on its baseline
+ * Where the line starts, in page px (undefined before layout): a little way back inside the tail of
+ * the name's "a" (TAIL), and `until`, the scroll position by which the whole name has gone off the
+ * top: the bottom of its box (its ink reaches only 0.01 em below the baseline; the box, 0.29 em).
  */
-function measureName(scrollY) {
+function measureOpening(scrollY) {
     const end = nameEnd?.getBoundingClientRect();
     if (!end || (!end.left && !end.top)) return undefined;
-    const style = window.getComputedStyle?.(nameElement);
-    const size = parseFloat(style?.fontSize) || 48;
+    const size = parseFloat(window.getComputedStyle?.(nameElement).fontSize) || 48;
     const box = nameElement.getBoundingClientRect();
     const baseline = end.top + scrollY;
     return {
-        opening: {
-            x: end.left - TAIL.back * size,
-            y: baseline - TAIL.up * size,
-            until: box.height > 0 ? box.bottom + scrollY : baseline + 0.3 * size
-        },
-        label: {
-            text: nameElement.textContent,
-            font: `${style?.fontStyle || 'normal'} ${style?.fontWeight || '400'} ${size}px ${style?.fontFamily || '"Shae Hand", cursive'}`,
-            x: end.left,
-            y: baseline,
-            size
-        }
+        x: end.left - TAIL.back * size,
+        y: baseline - TAIL.up * size,
+        until: box.height > 0 ? box.bottom + scrollY : baseline + 0.3 * size
     };
+}
+
+/**
+ * Draws the opening, once per layout: the line as it stands with the page at the top (frame 0's
+ * pinned camera, in page px), from the name to where the pen will be when the name has gone, past
+ * the bottom of the screen with the toolbars hidden. It's a canvas in the page, so the browser
+ * scrolls it with the name until the fixed canvas takes over (draw).
+ */
+function paintOpening() {
+    openingReady = false;
+    if (openingRenderer && chor && measured?.layout.opening) {
+        const height = Math.ceil(chor.opening.holdEnd + measured.viewport.large + OPENING_MARGIN);
+        openingCanvas.style.height = `${height}px`;
+        openingRenderer.resize(measured.viewport.width, height);
+        openingReady = openingRenderer.draw({ ...chor.frame(0), s: chor.opening.sHold }, { nib: false });
+    }
+    openingCanvas.hidden = !openingReady;
+}
+
+/**
+ * Sets the journey up for Safari to move: the camera's keyframes from where the name has gone to where
+ * the pull-back begins, and the tiles, drawn to wherever the pen is now, but at least as far as the
+ * opening reaches, so the handover from it shows nothing new.
+ */
+function paintWorld() {
+    worldReady = false;
+    if (!lineWorld || !chor) return;
+    const from = chor.opening.holdEnd;
+    const to = chor.revealStart;
+    if (!(to > from + 1)) return;
+    cameraStyle.textContent = cameraCss(cameraTrack(chor, { from, to }));
+    lineWorld.reset(chor.zoom);
+    lineWorld.drawTo(Math.min(chor.journeyEnd, Math.max(chor.opening.sHold, chor.frame(window.scrollY).s)));
+    worldReady = true;
 }
 
 const sameMeasure = (a, b) => Boolean(a && b) && JSON.stringify(a) === JSON.stringify(b);
@@ -195,6 +241,8 @@ function rebuild() {
         canvasSize = { w, h };
     }
     if (widthChanged) for (const sketch of sketches) sketch.controller.resize();
+    paintOpening();
+    paintWorld();
     drawTrailLine();
     if (reading !== null && chor) {
         navigatingTo = null;
@@ -271,8 +319,9 @@ let shownStory = -1;
 /** A scroll we started (go): until it lands, the address is already right and mustn't be rewritten. */
 let navigatingTo = null;
 let addressTimer = 0;
-/** Whether the canvas has taken over drawing the name (and the page's copy has gone clear). */
-let nameOnCanvas = false;
+/** Which of the three draws the line now ('opening', 'journey' or 'canvas'), and whether the fixed canvas holds a frame. */
+let phase = null;
+let lineDrawn = false;
 
 function schedule() {
     if (scheduled) return;
@@ -286,23 +335,24 @@ function draw() {
     const y = window.scrollY;
     if (navigatingTo && (Math.abs(y - navigatingTo.y) < 2 || performance.now() > navigatingTo.until)) navigatingTo = null;
     const frame = chor.frame(y);
-    const highlight = selected && frame.reveal >= HIGHLIGHT_FROM ? chor.stretches[selected] : null;
-    const drew = renderer?.draw(frame, { highlight, name: nameAt(y) });
-    if (drew && measured?.name && !nameOnCanvas) {
-        nameOnCanvas = true;
-        root.classList.add('line-name-drawn'); // style.css: the page's copy goes clear
+    // The opening canvas while the name is on screen (the page scrolls it: nothing to redraw); then the
+    // tiles Safari moves, only the pen's redrawn; from the pull-back on, the fixed canvas, every frame.
+    const next = openingReady && y <= chor.opening.holdEnd ? 'opening' : worldReady && y < chor.revealStart ? 'journey' : 'canvas';
+    if (next !== phase) {
+        phase = next;
+        openingCanvas.style.visibility = phase === 'opening' ? '' : 'hidden';
+        world.style.visibility = phase === 'journey' ? 'visible' : 'hidden';
+    }
+    if (phase === 'journey') lineWorld.drawTo(frame.s);
+    if (phase === 'canvas') {
+        const highlight = selected && frame.reveal >= HIGHLIGHT_FROM ? chor.stretches[selected] : null;
+        lineDrawn = Boolean(renderer?.draw(frame, { highlight }));
+    } else if (lineDrawn) {
+        renderer?.clear();
+        lineDrawn = false;
     }
     drawSketches();
     syncAddress(frame.story);
-}
-
-/** The name on screen at scroll position y (screen px, for the renderer), or null when it's out of sight. */
-function nameAt(y) {
-    const label = measured?.name;
-    if (!label) return null;
-    const baseline = label.y - y;
-    if (baseline < -label.size || baseline > canvasSize.h + label.size) return null;
-    return { text: label.text, font: label.font, x: label.x, y: baseline };
 }
 
 function drawSketches() {
@@ -437,6 +487,15 @@ async function fontsLoaded() {
     ]);
 }
 
+/** How many of the page's font faces have loaded so far (it only ever goes up). */
+function loadedFaces() {
+    let count = 0;
+    document.fonts?.forEach?.((face) => {
+        if (face.status === 'loaded') count += 1;
+    });
+    return count;
+}
+
 function hideVeil() {
     if (!veil) return;
     if (veilBar) veilBar.style.transform = 'scaleX(1)';
@@ -477,10 +536,15 @@ async function start() {
     };
     window.addEventListener('resize', onResize);
     if (typeof ResizeObserver === 'function') new ResizeObserver(onResize).observe(main);
-    // A face that arrives after FONT_WAIT_MS reflows the name: measure it again, and redraw it in that face.
+    // A face that arrives after FONT_WAIT_MS reflows the name: measure again, and draw the opening from
+    // its new end. Only when a face has really loaded, though: each event re-measures the page, so
+    // events that change nothing mustn't be able to turn into a loop.
+    let facesLoaded = loadedFaces();
     document.fonts?.addEventListener?.('loadingdone', () => {
-        rebuild();
-        schedule();
+        const now = loadedFaces();
+        if (now <= facesLoaded) return;
+        facesLoaded = now;
+        if (rebuild()) schedule();
     });
 
     draw();
@@ -498,6 +562,8 @@ window.__line = {
     ready,
     frame: () => chor?.frame(window.scrollY) ?? null,
     layout: () => measured,
+    /** Which of the three draws the line now ('opening', 'journey', 'canvas'), and the journey's tiles. */
+    phase: () => ({ phase, worldReady, tiles: lineWorld?.tiles.size ?? 0, drawn: lineWorld?.drawn ?? null }),
     stories: () => STORIES.map((story) => story.id),
     /** Where a story (or 'reveal') sits: the scroll position go() would take you to. */
     scrollFor: (id) => (chor ? chor.scrollFor(indexOf(id)) : null),

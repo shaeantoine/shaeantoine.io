@@ -3,14 +3,15 @@
  *
  *   - the line from its start (the end of Shae's name, on the first screen) to
  *     the pen, in ink, with the pen's nib where it's got to;
- *   - Shae's name itself, while it's on screen, so the name and the line come
- *     from the same frame. The page scrolls on its own, ahead of the canvas, so
- *     a name left to the page would pull away from the line mid-scroll;
  *   - on the final screen, one story's stretch re-drawn in red (`highlight`),
  *     when the visitor picks it on the thread below the portrait.
  *
+ * main.js has two: one for the fixed canvas behind the stories, redrawn as you
+ * scroll, and one used once, for the opening (from the name to below the
+ * screen), on a canvas that is part of the page and scrolls with it.
+ *
  * WHAT IT COSTS. The line is kept in chunks of CHUNK vertices with bounding
- * boxes, and anything off screen is skipped. Close up, segments are drawn as
+ * boxes (createTracer), and anything off screen is skipped. Close up, segments are drawn as
  * curves through their midpoints (straight segments look like a polygon at
  * that size); pulled back they're a couple of px, and straight lineTo is both
  * cheaper and crisper. The canvas carries only ink (the paper is the page's own
@@ -26,7 +27,12 @@ const CHUNK = 64;
 /** Screen px per segment above which the line is drawn as curves. */
 const CURVE_ABOVE = 4;
 
-function buildChunks(path) {
+/**
+ * The line, ready to trace onto any 2D context: kept in chunks of CHUNK vertices with
+ * bounding boxes, so a stretch can skip everything outside a view. world.js traces its
+ * tiles with it too, so the line comes out the same on both.
+ */
+export function createTracer(path) {
     const { xy, count } = path;
     const chunks = [];
     for (let start = 0; start < count - 1; start += CHUNK) {
@@ -43,51 +49,17 @@ function buildChunks(path) {
         }
         chunks.push({ start, end, minX, minY, maxX, maxY });
     }
-    return chunks;
-}
-
-/** The world-space bounding box of the screen (plus `pad` CSS px), for an unrotated camera. */
-function worldView(camera, width, height, pad) {
-    return {
-        minX: camera.x + (-pad - camera.ax) / camera.zoom,
-        maxX: camera.x + (width + pad - camera.ax) / camera.zoom,
-        minY: camera.y + (-pad - camera.ay) / camera.zoom,
-        maxY: camera.y + (height + pad - camera.ay) / camera.zoom
-    };
-}
-
-/**
- * @param {HTMLCanvasElement} canvas
- * @param {ReturnType<import('./path.js').decodePath>} path
- */
-export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
-    const g = canvas.getContext('2d');
-    if (!g) console.warn('[line] No 2D context (out of memory?); the stories will show without the line.');
-    const chunks = buildChunks(path);
-    const meanSegment = path.length / Math.max(1, path.count - 1);
-    const { xy } = path;
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
-    const screen = {};
+    const meanSegment = path.length / Math.max(1, count - 1);
     const p0 = {};
     const p1 = {};
     const mid = (i, axis) => (xy[i * 2 + axis] + xy[i * 2 + 2 + axis]) / 2;
 
-    function resize(w, h, deviceRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
-        dpr = Math.min(dprCap, Math.max(1, deviceRatio));
-        width = w;
-        height = h;
-        canvas.width = Math.max(1, Math.round(w * dpr));
-        canvas.height = Math.max(1, Math.round(h * dpr));
-    }
-
     /**
-     * Adds the line between arc lengths sFrom and sTo to the current path,
+     * Adds the line between arc lengths sFrom and sTo to g's current path,
      * skipping chunks outside `view`. Curves pass through segment midpoints with
      * each vertex as the control; a stretch that starts mid-segment starts exactly there.
      */
-    function trace(sFrom, sTo, view, curves) {
+    function trace(g, sFrom, sTo, view, curves) {
         if (!(sTo > sFrom)) return;
         const a = indexAt(path, sFrom);
         const b = indexAt(path, sTo);
@@ -130,14 +102,53 @@ export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
         }
     }
 
+    return {
+        chunks,
+        trace,
+        /** Whether, at this zoom (CSS px per world unit), segments are long enough to draw as curves. */
+        curvesAt: (zoom) => meanSegment * zoom > CURVE_ABOVE
+    };
+}
+
+/** The world-space bounding box of the screen (plus `pad` CSS px), for an unrotated camera. */
+function worldView(camera, width, height, pad) {
+    return {
+        minX: camera.x + (-pad - camera.ax) / camera.zoom,
+        maxX: camera.x + (width + pad - camera.ax) / camera.zoom,
+        minY: camera.y + (-pad - camera.ay) / camera.zoom,
+        maxY: camera.y + (height + pad - camera.ay) / camera.zoom
+    };
+}
+
+/**
+ * @param {HTMLCanvasElement} canvas
+ * @param {ReturnType<import('./path.js').decodePath>} path
+ */
+export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
+    const g = canvas.getContext('2d');
+    if (!g) console.warn('[line] No 2D context (out of memory?); the stories will show without the line.');
+    const tracer = createTracer(path);
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    const screen = {};
+    function resize(w, h, deviceRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
+        dpr = Math.min(dprCap, Math.max(1, deviceRatio));
+        width = w;
+        height = h;
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+    }
+
+    const trace = (sFrom, sTo, view, curves) => tracer.trace(g, sFrom, sTo, view, curves);
+
     /**
      * @param {ReturnType<ReturnType<import('./choreography.js').createChoreography>['frame']>} frame
-     * @param {{ highlight?: [number, number] | null, name?: { text: string, font: string, x: number, y: number } | null }} [extras]
-     *        highlight: an arc-length stretch to draw in red. name: Shae's name in screen CSS px, x where
-     *        it ends (the end of its "a", where the line starts) and y its baseline.
+     * @param {{ highlight?: [number, number] | null, nib?: boolean }} [extras] highlight: an arc-length
+     *        stretch to draw in red; nib: false leaves out the pen's dot (the opening, drawn ahead of it)
      * @returns {boolean} whether it could draw at all (false without a 2D context)
      */
-    function draw(frame, { highlight = null, name = null } = {}) {
+    function draw(frame, { highlight = null, nib = true } = {}) {
         if (!g) return false;
         const { camera, s, reveal } = frame;
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -148,7 +159,7 @@ export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
         g.setTransform(z, 0, 0, z, dpr * camera.ax - z * camera.x, dpr * camera.ay - z * camera.y);
         g.lineCap = 'round';
         g.lineJoin = 'round';
-        const curves = meanSegment * camera.zoom > CURVE_ABOVE;
+        const curves = tracer.curvesAt(camera.zoom);
         const view = worldView(camera, width, height, 12);
 
         g.beginPath();
@@ -168,7 +179,7 @@ export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
         // The pen's nib: constant size whatever the zoom.
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.fillStyle = INK;
-        if (reveal < 1) {
+        if (nib && reveal < 1) {
             const pen = pointAt(path, s);
             toScreen(camera, pen.x, pen.y, screen);
             g.globalAlpha = 1 - reveal;
@@ -177,18 +188,15 @@ export function createLineRenderer(canvas, path, { dprCap = 2 } = {}) {
             g.fill();
             g.globalAlpha = 1;
         }
-
-        // The name: right-aligned, so its "a" ends exactly where the page measured it, whatever kerning
-        // the canvas applies.
-        if (name) {
-            g.font = name.font;
-            g.textAlign = 'right';
-            g.textBaseline = 'alphabetic';
-            g.fillStyle = INK;
-            g.fillText(name.text, name.x, name.y);
-        }
         return true;
     }
 
-    return { resize, draw, get context() { return g; } };
+    /** Leaves the canvas empty (main.js, while the opening is showing instead). */
+    function clear() {
+        if (!g) return;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    return { resize, draw, clear, get context() { return g; } };
 }

@@ -82,7 +82,8 @@ desk/src/line/
 ├── stories.js          the stories, built from the desk's copy.js files (so the words are never copied)
 ├── copy.js             each card's paragraph (mine, or drafts from my notes and the desk's copy, sources noted) and the phone's own words
 ├── choreography.js     scroll position → how much line is drawn, the camera, the pull-back, each story's stretch
-├── render.js           draws a frame of the line, and my name with it so they scroll as one (Canvas 2D)
+├── render.js           draws a frame of the line (Canvas 2D); the opening, from my name to below the screen, is drawn once and scrolls with the page
+├── world.js            mid-page, the line on tiles that Safari moves itself (the camera is a scroll-driven CSS animation); only the tile at the pen is redrawn
 ├── cards.js            a story → its card (galleries swipe sideways); phone.js: the phone, sketched
 ├── sketches.js         the EEG trace, in the line's ink; dom.js: small DOM helpers
 ├── routes.js           the desk's URLs, understood here: #box/amazon opens the same story on either site

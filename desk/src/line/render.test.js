@@ -2,23 +2,21 @@ import { describe, it, expect } from 'vitest';
 import { decodePath, encodePath, pointAt, indexAt } from './path.js';
 import { createLineRenderer, RED, INK } from './render.js';
 
-/** A canvas whose 2D context records path and text calls, and each stroke's style and dash. */
+/** A canvas whose 2D context records path, arc and clear calls, and each stroke's style and dash. */
 function recordingCanvas() {
     const calls = [];
     const strokes = [];
     let style = null;
     let dash = [];
-    const text = {};
     const record = (name) => (...args) => calls.push([name, ...args]);
     const context = {
-        setTransform: () => {}, clearRect: () => {}, fill: () => {}, arc: () => {},
+        setTransform: () => {}, fill: () => {},
+        clearRect: record('clearRect'), arc: record('arc'),
         beginPath: () => calls.push(['beginPath']),
         stroke: () => { calls.push(['stroke']); strokes.push({ style, dash: [...dash], at: calls.length }); },
         setLineDash: (d) => { dash = d; },
         moveTo: record('moveTo'), lineTo: record('lineTo'), quadraticCurveTo: record('quadraticCurveTo'),
-        fillText: (...args) => calls.push(['fillText', ...args, { ...text }]),
-        set strokeStyle(v) { style = v; }, set lineWidth(v) {}, set lineCap(v) {}, set lineJoin(v) {}, set globalAlpha(v) {},
-        set fillStyle(v) { text.fillStyle = v; }, set font(v) { text.font = v; }, set textAlign(v) { text.textAlign = v; }, set textBaseline(v) { text.textBaseline = v; }
+        set strokeStyle(v) { style = v; }, set lineWidth(v) {}, set lineCap(v) {}, set lineJoin(v) {}, set fillStyle(v) {}, set globalAlpha(v) {}
     };
     return { canvas: { width: 0, height: 0, getContext: () => context }, calls, strokes };
 }
@@ -102,19 +100,27 @@ describe('the renderer', () => {
         expect(strokes.every((s) => s.dash.length === 0), 'all solid').toBe(true);
     });
 
-    it('draws the name in the same frame as the line, ending where the line starts', () => {
+    it('can leave out the pen\'s nib (the opening, drawn ahead of the pen)', () => {
+        const frame = frameAt(0.2, { x: 0.5, y: 0.1, zoom: 1200 });
+        const withNib = recordingCanvas();
+        const a = createLineRenderer(withNib.canvas, path);
+        a.resize(390, 844, 2);
+        a.draw(frame);
+        expect(withNib.calls.filter(([n]) => n === 'arc').length, 'the nib, by default').toBe(1);
+        const without = recordingCanvas();
+        const b = createLineRenderer(without.canvas, path);
+        b.resize(390, 844, 2);
+        expect(b.draw(frame, { nib: false }), 'it drew').toBe(true);
+        expect(without.calls.some(([n]) => n === 'arc'), 'no nib').toBe(false);
+        expect(without.strokes.length, 'but the line, all the same').toBe(1);
+    });
+
+    it('clears the whole canvas, and draws nothing else, when asked to', () => {
         const { canvas, calls } = recordingCanvas();
         const renderer = createLineRenderer(canvas, path);
         renderer.resize(390, 844, 2);
-        const name = { text: 'Shae McKenna', font: 'normal 400 48px "Shae Hand"', x: 330.5, y: 310 };
-        expect(renderer.draw(frameAt(0.2, { x: 0.5, y: 0.1, zoom: 1200 }), { name }), 'it drew').toBe(true);
-        const texts = calls.filter(([n]) => n === 'fillText');
-        expect(texts.length, 'once').toBe(1);
-        const [, text, x, y, state] = texts[0];
-        expect([text, x, y], 'the end of its "a" on the given point').toEqual([name.text, name.x, name.y]);
-        expect(state, 'right-aligned on its baseline, in its own face and the line\'s ink').toEqual({ font: name.font, textAlign: 'right', textBaseline: 'alphabetic', fillStyle: INK });
-        renderer.draw(frameAt(0.2, { x: 0.5, y: 0.1, zoom: 1200 }));
-        expect(calls.filter(([n]) => n === 'fillText').length, 'and no name once it is off screen').toBe(1);
+        renderer.clear();
+        expect(calls).toEqual([['clearRect', 0, 0, 780, 1688]]);
     });
 
     it('does nothing (and does not throw) without a 2D context', () => {
