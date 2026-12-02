@@ -8,28 +8,30 @@
  * drafts built only from facts in the desk's copy, sources noted there). Images
  * and the phone's own words still come from the desk.
  *
- * WHAT'S HERE. The working life from 2022 to 2024 (Amazon, without a photo; the
- * Apple internship; the hackathon; Deloitte, two photos side by side; Stanford;
- * ITE; the two NextGen memos, side by side with what happened next), the
- * research in one sideways row (three papers, all Dalyell Scholars work), the
- * hardware Shae built (the real EEG board and phone, each with a sketch to play
- * with), then the day job: Apple, and Shae's open-source work on MLX.
+ * WHAT'S HERE. The working life from 2022 to 2024 (Amazon, in the suit; the
+ * Apple internship, the first day and the project side by side; the hackathon;
+ * Deloitte, two photos side by side; Stanford; ITE; NextGen, a group photo then
+ * the two memos), the research (the research group's photo; the papers
+ * themselves were cut 2026-12-02), the hardware Shae built (the real
+ * EEG board and phone, each with a sketch to play with), then the day job: Apple
+ * (the offsite photo), and Shae's open-source work on MLX (Shae at work).
+ * Photos supplied by Shae 2026-12-02: amazon, apple_first_day, apple_offsite,
+ * nextgen, research_group, mlx_working. (The Apple card's padlock was cut the
+ * same day.)
  *
  * SHAPES. A story is { id, title, label, blocks }. `label` is its name on the
  * thread under the final portrait. Blocks are what cards.js draws:
  *   photo {media, alt}          a print, taped down
- *   gallery {label, panels}     a sideways-scrolling row of images: {media, alt, typeset?}
+ *   gallery {label, panels}     a sideways-scrolling row of images: {media, alt}
  *   prose {text}                the paragraph
  *   meta {text}                 the quiet line: role · dates
- *   locked {label}              the window Shae can't open
  *   scope {readout}             the EEG trace, driven by a finger
  *   phone {…}                   the phone, sketched, to unlock and open
  */
 
 import { PRINTS, ITE, MEMOS } from '../modules/box/copy.js';
 import { READOUT, OS, PHONE_NOTE_TEXT } from '../modules/bench/copy.js';
-import { PAPERS } from '../modules/paper/copy.js';
-import { APPLE, WELCOME } from '../modules/monitor/copy.js';
+import { WELCOME } from '../modules/monitor/copy.js';
 import { COPY as RECEIPT } from '../modules/printer/copy.js';
 import { LINE_COPY } from './copy.js';
 import { hashFor } from './routes.js';
@@ -41,13 +43,6 @@ const words = (id) => [
     { type: 'prose', text: WORDS[id].prose },
     ...(WORDS[id].meta ? [{ type: 'meta', text: WORDS[id].meta }] : [])
 ];
-
-const cover = (id) => {
-    const doc = PAPERS[id];
-    return doc.cover.image
-        ? { media: doc.cover.image, alt: doc.spokenCover }
-        : { typeset: doc.cover.typeset, alt: doc.spokenCover };
-};
 
 const RAW = [
     {
@@ -62,13 +57,23 @@ const RAW = [
         id: 'amazon',
         title: 'Amazon',
         label: 'Amazon',
-        blocks: words('amazon')
+        blocks: [{ type: 'photo', media: 'amazon', alt: WORDS.amazon.alt }, ...words('amazon')]
     },
     {
         id: 'apple-intern',
         title: 'Apple, the internship',
         label: 'Apple intern',
-        blocks: [{ type: 'photo', media: 'apple_intern_project', alt: `Photo: ${PRINTS['apple-intern'].date}` }, ...words('apple-intern')]
+        blocks: [
+            {
+                type: 'gallery',
+                label: 'The internship, in photos',
+                panels: [
+                    { media: 'apple_first_day', alt: WORDS['apple-intern'].alt },
+                    { media: 'apple_intern_project', alt: `Photo: ${PRINTS['apple-intern'].date}` }
+                ]
+            },
+            ...words('apple-intern')
+        ]
     },
     {
         id: 'trophy',
@@ -85,8 +90,8 @@ const RAW = [
                 type: 'gallery',
                 label: 'Deloitte, in photos',
                 panels: [
-                    { media: 'deloitte_office', alt: `Photo: ${PRINTS.deloitte.date}` },
-                    { media: 'deloitte_event', alt: WORDS.deloitte.alt }
+                    { media: 'deloitte_event', alt: WORDS.deloitte.alt },
+                    { media: 'deloitte_office', alt: `Photo: ${PRINTS.deloitte.date}` }
                 ]
             },
             ...words('deloitte')
@@ -111,12 +116,11 @@ const RAW = [
         blocks: [
             {
                 type: 'gallery',
-                label: 'The two memos, and what happened next',
+                label: 'NextGen, and the two memos',
                 panels: [
+                    { media: 'nextgen', alt: WORDS.memos.alt },
                     { media: 'memo_puralink', alt: MEMOS.puralink.typed },
-                    { media: 'puralink_article_team', alt: `${MEMOS.puralink.clipping.headline} (${MEMOS.puralink.clipping.meta})` },
-                    { media: 'memo_fluency', alt: MEMOS.fluency.typed },
-                    { media: 'fluency_afr_clip', alt: `${MEMOS.fluency.clipping.headline} (${MEMOS.fluency.clipping.meta})` }
+                    { media: 'memo_fluency', alt: MEMOS.fluency.typed }
                 ]
             },
             ...words('memos')
@@ -127,7 +131,7 @@ const RAW = [
         title: 'Research',
         label: 'research',
         blocks: [
-            { type: 'gallery', label: 'Three papers', panels: ['triangulations', 'pvsnp', 'drai'].map(cover) },
+            { type: 'photo', media: 'research_group', alt: WORDS.research.alt },
             ...words('research')
         ]
     },
@@ -153,13 +157,13 @@ const RAW = [
         id: 'apple',
         title: 'Apple, now',
         label: 'Apple',
-        blocks: [{ type: 'locked', label: APPLE.line }, ...words('apple')]
+        blocks: [{ type: 'photo', media: 'apple_offsite', alt: WORDS.apple.alt }, ...words('apple')]
     },
     {
         id: 'mlx',
         title: 'MLX',
         label: 'MLX',
-        blocks: words('mlx')
+        blocks: [{ type: 'photo', media: 'mlx_working', alt: WORDS.mlx.alt }, ...words('mlx')]
     }
 ];
 

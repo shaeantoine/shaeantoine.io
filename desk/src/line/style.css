@@ -260,35 +260,6 @@ body.line-site::before {
 
 .line-panel.is-portrait { flex-basis: 62%; }
 
-/* The triangulations paper has no cover render yet: a page with its title, in hand. */
-.line-typeset {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    aspect-ratio: 991 / 1400;
-    padding: 22% 12% 10%;
-    text-align: center;
-    font-size: 15px;
-    line-height: 1.25;
-    background: #fff;
-}
-
-.line-typeset-title { font-size: 21px; }
-.line-typeset-year { margin-top: auto; }
-
-/* --- The day job: the window that won't open ----------------------------- */
-
-.line-locked {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 150px;
-    color: var(--paper);
-    background: var(--ink);
-    border-radius: 10px;
-}
-
 /* --- Drawings ------------------------------------------------------------ */
 
 .line-sketch canvas {

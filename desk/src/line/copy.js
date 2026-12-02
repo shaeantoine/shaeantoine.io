@@ -25,13 +25,15 @@ export const LINE_COPY = Object.freeze({
         // Shae's own words (2026-11-26).
         amazon: Object.freeze({
             prose: 'My first corporate job was working at Amazon. I was interning to help the retail team sell more toys. I rocked up on my first day in a full suit. I quickly realized that was not the done thing. But I ended up loving it.',
-            meta: meta('Growth intern', 'Dec 2022 – Feb 2023') // works/work.js amazon
+            meta: meta('Growth intern', 'Dec 2022 – Feb 2023'), // works/work.js amazon
+            alt: 'A mirror selfie in a lift: Shae in a full suit and tie, a lanyard round their neck.'
         }),
         // Shae's own account (2026-11-27), rewritten at their request the same day: "as though a great
         // writer like Dostoyevsky could have written it (without making it too pompous)". Same facts.
         'apple-intern': Object.freeze({
             prose: 'I joined Apple as a software engineering intern. I wasn’t a computer science student, and I was petrified. For the first couple of weeks I waited, every day, to be found out. And yet, somewhere in the middle of all that fear, I fell in love with making things. The freedom I was given was the hardest part, and it was also what opened my eyes to a career in technology.',
-            meta: meta(null, 'Feb – Aug 2023') // the role is in the paragraph
+            meta: meta(null, 'Feb – Aug 2023'), // the role is in the paragraph
+            alt: 'Shae’s first day: a thumbs-up from a desk chair, in front of a monitor and a laptop.'
         }),
         // Shae's notes (2026-11-27), rewritten the same way ("presenting" only once); the photo's own
         // banner ("AI Accelerator Program 2023").
@@ -59,13 +61,15 @@ export const LINE_COPY = Object.freeze({
         // works/work.js nextGen; box/copy.js MEMOS (both clippings).
         memos: Object.freeze({
             prose: 'At NextGen Ventures, I loved finding the people and ideas that everyone else had passed over, and if a deal got too popular, I usually lost interest. I led the firm’s first two investments, in Pura Link and Fluency. Since then, Pura Link has raised a round led by Peak XV, and Fluency is backed by Accel and DST Global.',
-            meta: meta('Investment principal', 'Jan 2024 – Jan 2025')
+            meta: meta('Investment principal', 'Jan 2024 – Jan 2025'),
+            alt: 'A group photo of seven, smiling and making hand signs, in front of an office window.'
         }),
         // Shae's notes (2026-11-27): Dalyell Scholars; teams for P vs NP and the triangulations, Shae
         // supervising Paging Dr. AI. Facts otherwise from works/academia.js and paper/copy.js PAPERS.
         research: Object.freeze({
             prose: 'All of my research at university was part of the Dalyell Scholars program. I was on the team that reviewed the state of P vs NP. On another, I ran simulations that bounded the space of triangulations to within 94 per cent of theory. Paging Dr. AI was different: there, I supervised the team, looking at how AI should be used in medical education.',
-            meta: meta(null, '2022 – 2024')
+            meta: meta(null, '2022 – 2024'),
+            alt: 'The research group: about thirty people, many making peace signs, under paper lanterns.'
         }),
         // bench/copy.js TAG_BACK, TAG_LINE; the parts are the ones in the photo (an AD8232 board and a
         // Teensy on a breadboard); SCOPE_NOTE (the cursor becomes a finger).
@@ -84,7 +88,8 @@ export const LINE_COPY = Object.freeze({
         // Shae's notes (2026-11-27): the NDA line, merged from two; badge/copy.js BACK_TEXT; works/work.js appleEngineer.
         apple: Object.freeze({
             prose: 'I never expected to be a software engineer. In 2025 I came back to Apple to learn how to make things people love. Though I’m under an NDA, I can say this much: I’ve learnt a great deal here, in engineering and otherwise.',
-            meta: meta('Software engineer', '2025 –')
+            meta: meta('Software engineer', '2025 –'),
+            alt: 'A team offsite: about fifteen people crowded together, cheering, in front of a blue “Welcome to” banner.'
         }),
         // Shae's notes (2026-11-27): the aim (ML training and inference on tiny devices, still the dream),
         // and, in Shae's words, what the work did: the probability-distributions extension let people train
@@ -93,7 +98,8 @@ export const LINE_COPY = Object.freeze({
         // (bare-ellipsis __setitem__, merged 1 Oct 2026).
         mlx: Object.freeze({
             prose: 'I want to make training and running machine learning models possible on tiny devices. It’s still my dream, and my work on MLX, Apple’s machine learning framework, was my contribution to that effort. My extension for probability distributions let you train reinforcement learning models on a Mac, and my later changes brought MLX closer to parity with NumPy and PyTorch.',
-            meta: meta('Open source', '2025 –')
+            meta: meta('Open source', '2025 –'),
+            alt: 'At work: headphones on, facing two monitors full of code.'
         })
     }),
 
